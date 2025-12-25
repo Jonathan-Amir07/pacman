@@ -1,4 +1,4 @@
-package pkgpacman;
+package bgrab;
 
 import java.io.BufferedReader;
 import java.io.FileReader;

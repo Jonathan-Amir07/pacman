@@ -1,44 +1,48 @@
-package pkgpacman;
+package bgrab;
 
 public class GameController {
 
     private Maze maze;
     private Hero hero;
     private Ghost[] ghosts;
-    private long respawnTime = 0; // Timer for reappearing after death
+    private long respawnTime = 0;
+    
+    // 1. ADD SOUND MANAGER
+    private SoundManager soundManager;
 
     public GameController(Maze maze, Hero hero, Ghost[] ghosts) {
         this.maze = maze;
         this.hero = hero;
         this.ghosts = ghosts;
+        
+        // 2. INITIALIZE SOUND MANAGER
+        this.soundManager = new SoundManager();
+        // Optional: Start background music immediately
+        this.soundManager.playIntro();
+    }
+    
+    public SoundManager getSoundManager() {
+        return soundManager;
     }
 
     public void update() {
         long now = System.currentTimeMillis();
 
-        // 1. HANDLE RESPAWN LOGIC (Invisibility Timer)
-        // If the 3-second wait time is over and hero is still invisible, bring them back!
         if (!hero.isVisible() && now > respawnTime) {
             hero.setVisible(true);
-            hero.resetPosition(); // Put hero back at start
-            
-            // Reset ghosts again so they aren't standing on the player
+            hero.resetPosition();
             for (Ghost g : ghosts) g.respawn(); 
         }
 
-        // 2. UPDATE ENTITIES
-        // Only move/check Hero if they are actually visible
         if (hero.isVisible()) {
             hero.update();
-            checkGhostCollision(); // Check collision immediately after move
+            checkGhostCollision();
         }
 
-        // Always move Ghosts (The game is NOT frozen, ghosts wander while hero is dead)
         for (Ghost g : ghosts) {
             g.tick();
         }
 
-        // Check collision again (only if hero is visible)
         if (hero.isVisible()) {
             checkGhostCollision();
             checkHeroCollectible();
@@ -51,17 +55,16 @@ public class GameController {
         Tile tile = maze.getTile(x, y);
 
         if (tile != null && tile.getCollectible() != null) {
-            // Trigger Frightened Mode if PowerPellet
             if (tile.getCollectible() instanceof PowerPellet) {
                 for (Ghost ghost : ghosts) {
                     ghost.setFrightened(true);
                 }
             }
             
-            // Collect the item (adds score inside the item class)
-            tile.getCollectible().onCollect(hero);
+            // 3. PLAY CHOMP SOUND
+            soundManager.playChomp();
             
-            // Remove item from map
+            tile.getCollectible().onCollect(hero);
             tile.setCollectible(null); 
             maze.consumePellet();
         }
@@ -70,6 +73,20 @@ public class GameController {
     public boolean isGameWon() {
         return maze.isCleared();
     }
+    
+    // Helper to stop music when game ends
+    public void stopMusic() {
+        soundManager.stopIntro();
+    }
+
+    public boolean isGameOver() {
+        return hero.getLives() <= 0;
+    }
+    
+    public Hero getHero() { return hero; }
+    public Maze getMaze() { return maze; }
+    public Ghost[] getGhosts() { return ghosts; }
+    public ScoreManager getScoreManager() { return hero.getScoreManager(); }
 
     private void checkGhostCollision() {
         for (Ghost g : ghosts) {
@@ -81,47 +98,38 @@ public class GameController {
 
     private void handleCollision(Ghost g) {
         if (g.getState() == GhostState.FRIGHTENED) {
-            // --- SCENARIO 1: Hero Eats Ghost ---
             g.setState(GhostState.EATEN);
-            
-            // Updated Score: 100 points
             hero.addScore(100); 
             
-            
+            // 4. PLAY EAT GHOST SOUND
+            soundManager.playEatGhost();
             
         } else if (g.getState() != GhostState.EATEN) {
-            // --- SCENARIO 2: Ghost Kills Hero ---
             hero.loseLife();
             
+            // 5. PLAY DEATH SOUND
+            soundManager.playDeath();
             
             if (hero.getLives() > 0) {
-                // If lives remain, vanish for 3 seconds
                 triggerRespawnSequence();
             } else {
-                // GAME OVER Logic
-                // Save all scores before the view handles the transition
                 HighScoreManager.saveScore(hero.getScore());
                 LeaderboardManager.addScore(hero.getScore());
                 LastScoreManager.saveScore(hero.getScore());
+                stopMusic(); // Stop music on Game Over
             }
         }
     }
 
-    /**
-     * Handles the 3-second disappearance mechanic.
-     */
     private void triggerRespawnSequence() {
-        hero.setVisible(false); // Make hero vanish
-        respawnTime = System.currentTimeMillis() + 3000; // Set timer for 3 seconds later
-        
-        // Reset Ghosts immediately so they don't swarm the death spot
+        hero.setVisible(false);
+        respawnTime = System.currentTimeMillis() + 3000;
         for (Ghost g : ghosts) {
             g.respawn();
         }
     }
 
     public void setHeroDirection(Direction direction) {
-        // Only allow input if hero is visible (alive)
         if (hero.isVisible()) {
             hero.setDesiredDirection(direction);
         }

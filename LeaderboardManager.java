@@ -1,4 +1,4 @@
-package pkgpacman;
+package bgrab;
 
 import java.io.*;
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package pkgpacman;
+package bgrab;
 
 import java.util.List;
 import java.util.function.Consumer;
